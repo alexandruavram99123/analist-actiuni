@@ -76,6 +76,22 @@ st.title("📈 Analistul Meu AI pentru Acțiuni")
 st.caption("Date live (Yahoo Finance) + Backtest istoric + Evaluare AI (Gemini)")
 
 with st.sidebar:
+  @st.fragment(run_every=15)
+def show_metals_bar():
+    c_au, c_ag = st.columns(2)
+    for col, label, sym in [(c_au, "🥇 Aur (1 oz)", "GC=F"), (c_ag, "🥈 Argint (1 oz)", "SI=F")]:
+        try:
+            fi = yf.Ticker(sym).fast_info
+            p = fi.get("lastPrice")
+            prev = fi.get("previousClose") or fi.get("regularMarketPreviousClose") or p
+            if p:
+                diff = p - prev
+                pct = (diff / prev * 100) if prev else 0
+                col.metric(label, f"{p:,.2f} USD", f"{diff:+.2f} ({pct:+.2f}%) vs ieri")
+        except Exception:
+            pass
+
+show_metals_bar()
     st.header("Setări Analiză")
     ticker_input = st.text_input(
         "Ticker companie",
