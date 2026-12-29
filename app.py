@@ -198,7 +198,7 @@ Menționează la final că nu este consultanță financiară.
             try:
                 client = genai.Client(api_key=api_key)
                 response = client.models.generate_content(
-                    model="gemini-2.5-flash",
+                   model="gemini-3.5-flash-lite",
                     contents=prompt
                 )
                 st.markdown(response.text)
