@@ -153,9 +153,10 @@ def show_live_price(ticker, curr):
         else:
             flash_cls = ""
 
-        # 2) Procent și culoare/săgeată raportate la închiderea zilei precedente
+        # 2) Suma, procentul și culoarea/săgeata raportate la închiderea zilei precedente
         base = prev_close if prev_close else price_now
-        diff_pct = ((price_now - base) / base * 100) if base else 0
+        diff_abs = price_now - base
+        diff_pct = (diff_abs / base * 100) if base else 0
         if diff_pct > 0:
             arrow, color = "▲", "#00c853"
         elif diff_pct < 0:
@@ -206,7 +207,7 @@ def show_live_price(ticker, curr):
             f'{market_status_html}'
             f'<div class="price-box {flash_cls}" style="color:{color};">'
             f'{price_now:.2f} {curr} {arrow} '
-            f'<span style="font-size:1rem;">({diff_pct:+.2f}% față de ieri)</span></div>',
+            f'<span style="font-size:1rem;">({diff_abs:+.2f} {curr} / {diff_pct:+.2f}% față de ieri)</span></div>',
             unsafe_allow_html=True
         )
     except Exception:
