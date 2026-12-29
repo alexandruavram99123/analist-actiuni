@@ -1,0 +1,204 @@
+import streamlit as st
+import yfinance as yf
+import pandas as pd
+import numpy as np
+from google import genai
+
+# --- CONFIGURARE PAGINA ---
+st.set_page_config(page_title="Analist AI Acțiuni", page_icon="📈", layout="wide")
+
+# --- SISTEM SIMPLU DE PAROLĂ ---
+def check_password():
+    if "authenticated" not in st.session_state:
+        st.session_state.authenticated = False
+
+    if not st.session_state.authenticated:
+        st.title("🔒 Acces Privat")
+        pwd = st.text_input("Introdu parola:", type="password")
+        if st.button("Intră"):
+            correct_pwd = st.secrets.get("APP_PASSWORD", "1234")
+            if pwd == correct_pwd:
+                st.session_state.authenticated = True
+                st.rerun()
+            else:
+                st.error("Parolă incorectă.")
+        return False
+    return True
+
+if not check_password():
+    st.stop()
+
+# --- TITLU & SIDEBAR ---
+st.title("📈 Analistul Meu AI pentru Acțiuni")
+st.caption("Date live (Yahoo Finance) + Backtest istoric + Evaluare AI (Gemini)")
+
+with st.sidebar:
+    st.header("Setări Analiză")
+    ticker_input = st.text_input(
+        "Ticker companie",
+        value="OMV.VI",
+        help="Exemple: BTG (B2Gold), NFGC (New Found Gold), OMV.VI (OMV AG), O (Realty Income), ADC (Agree Realty)"
+    ).strip().upper()
+
+    st.markdown("**Exemple rapide:**")
+    col_q1, col_q2 = st.columns(2)
+    if col_q1.button("B2Gold (BTG)"):
+        ticker_input = "BTG"
+    if col_q2.button("OMV AG"):
+        ticker_input = "OMV.VI"
+    if col_q1.button("New Found Gold"):
+        ticker_input = "NFGC"
+    if col_q2.button("Realty Income"):
+        ticker_input = "O"
+
+    lookback = st.selectbox("Perioadă istorică (backtest)", ["5y", "10y", "max"], index=1)
+    tolerance = st.slider("Toleranță potrivire istorică (%)", 5, 25, 10)
+
+# --- PRELUARE DATE LIVE ---
+@st.cache_data(ttl=3600)
+def load_stock_data(ticker, period):
+    t = yf.Ticker(ticker)
+    info = t.info
+    hist = t.history(period=period)
+    return info, hist
+
+with st.spinner(f"Se încarcă datele live pentru {ticker_input}..."):
+    try:
+        info, hist = load_stock_data(ticker_input, lookback)
+    except Exception as e:
+        st.error(f"Eroare la preluarea datelor: {e}")
+        st.stop()
+
+if hist.empty:
+    st.warning(f"Nu s-au găsit date pentru ticker-ul `{ticker_input}`. Verifică simbolul pe Yahoo Finance.")
+    st.stop()
+
+# --- EXTRAGERE INDICATORI ---
+name = info.get("longName", ticker_input)
+currency = info.get("currency", "USD")
+current_price = info.get("currentPrice") or hist["Close"].iloc[-1]
+pe_ratio = info.get("trailingPE")
+forward_pe = info.get("forwardPE")
+pb_ratio = info.get("priceToBook")
+div_yield = info.get("dividendYield")
+target_mean = info.get("targetMeanPrice")
+target_low = info.get("targetLowPrice")
+target_high = info.get("targetHighPrice")
+debt_to_eq = info.get("debtToEquity")
+fcf = info.get("freeCashflow")
+market_cap = info.get("marketCap")
+pcf = (market_cap / fcf) if (market_cap and fcf and fcf > 0) else None
+analyst_count = info.get("numberOfAnalystOpinions")
+
+st.subheader(f"{name} (`{ticker_input}`)")
+
+m1, m2, m3, m4, m5, m6 = st.columns(6)
+m1.metric("Preț curent", f"{current_price:.2f} {currency}")
+m2.metric("P/E (TTM)", f"{pe_ratio:.2f}" if pe_ratio else "N/A")
+m3.metric("P/B", f"{pb_ratio:.2f}" if pb_ratio else "N/A")
+m4.metric("P/FCF", f"{pcf:.2f}" if pcf else "N/A")
+m5.metric("Dividend Yield", f"{div_yield*100:.2f}%" if div_yield else "0%")
+m6.metric("Țintă Analiști", f"{target_mean:.2f} {currency}" if target_mean else "N/A")
+
+# --- GRAFIC PREȚ ---
+st.line_chart(hist["Close"])
+
+# --- BACKTEST: CAZURI SIMILARE DIN TRECUT ---
+st.divider()
+st.subheader("📊 Cazuri similare din trecut (Backtest)")
+
+hist = hist.copy()
+hist["SMA200"] = hist["Close"].rolling(200).mean()
+hist["Dist_SMA200"] = (hist["Close"] / hist["SMA200"] - 1) * 100
+hist["Ret_3M"] = (hist["Close"].shift(-63) / hist["Close"] - 1) * 100
+hist["Ret_6M"] = (hist["Close"].shift(-126) / hist["Close"] - 1) * 100
+hist["Ret_12M"] = (hist["Close"].shift(-252) / hist["Close"] - 1) * 100
+
+current_dist = hist["Dist_SMA200"].dropna().iloc[-1] if not hist["Dist_SMA200"].dropna().empty else 0
+
+# Selectăm zile din trecut cu distanță similară față de SMA200 (spațiate la min. 20 zile între ele)
+valid = hist.dropna(subset=["Dist_SMA200", "Ret_12M"])
+matches_raw = valid[(valid["Dist_SMA200"] >= current_dist - tolerance) & (valid["Dist_SMA200"] <= current_dist + tolerance)]
+
+selected_rows = []
+last_date = None
+for idx, row in matches_raw.iterrows():
+    if last_date is None or (idx - last_date).days >= 30:
+        selected_rows.append(row)
+        last_date = idx
+
+matches = pd.DataFrame(selected_rows)
+
+st.write(f"În prezent, acțiunea este la **{current_dist:+.1f}%** față de media mobilă pe 200 de zile (SMA200).")
+
+if len(matches) == 0:
+    st.info("Nu s-au găsit cazuri similare în această perioadă. Încearcă să mărești toleranța din meniul stânga.")
+else:
+    if len(matches) < 10:
+        st.warning(f"⚠️ Atenție: Doar **{len(matches)} cazuri** similare găsite. Un eșantion mic poate fi influențat de noroc.")
+
+    c1, c2, c3 = st.columns(3)
+    for col, label, field in [(c1, "După 3 luni", "Ret_3M"), (c2, "După 6 luni", "Ret_6M"), (c3, "După 12 luni", "Ret_12M")]:
+        series = matches[field].dropna()
+        win_rate = (series > 0).mean() * 100
+        median_ret = series.median()
+        best = series.max()
+        worst = series.min()
+        col.markdown(f"""
+        **{label}** ({len(series)} cazuri)
+        - Șanse de creștere: **{win_rate:.0f}%**
+        - Rezultat tipic (mediană): **{median_ret:+.1f}%**
+        - Cel mai bun: **{best:+.1f}%** | Cel mai slab: **{worst:+.1f}%**
+        """)
+
+# --- ANALIZĂ AI (GEMINI) ---
+st.divider()
+st.subheader("🤖 Analiza AI (Personalizată)")
+
+if st.button("Generează analiză completă cu AI", type="primary"):
+    api_key = st.secrets.get("GEMINI_API_KEY", "")
+    if not api_key:
+        st.error("Lipsește cheia `GEMINI_API_KEY` în setările Secrets din Streamlit Cloud.")
+    else:
+        backtest_summary = "Nu au fost suficiente cazuri similare."
+        if len(matches) > 0:
+            backtest_summary = (
+                f"Cazuri similare găsite: {len(matches)} (distanță față de SMA200: {current_dist:+.1f}%). "
+                f"3L mediană: {matches['Ret_3M'].median():+.1f}% (rată succes {(matches['Ret_3M']>0).mean()*100:.0f}%). "
+                f"6L mediană: {matches['Ret_6M'].median():+.1f}% (rată succes {(matches['Ret_6M']>0).mean()*100:.0f}%). "
+                f"12L mediană: {matches['Ret_12M'].median():+.1f}% (rată succes {(matches['Ret_12M']>0).mean()*100:.0f}%)."
+            )
+
+        prompt = f"""
+Ești un analist financiar senior care îmi oferă analize obiective, pragmatice și directe, în limba română.
+Analizează compania de mai jos folosind metode de evaluare standard (multipli, marjă de siguranță, dividende, comparație cu ținta analiștilor și backtest istoric).
+
+DATE LIVE PENTRU {name} ({ticker_input}):
+- Preț curent: {current_price:.2f} {currency}
+- P/E (TTM): {pe_ratio} | Forward P/E: {forward_pe}
+- P/B: {pb_ratio}
+- P/FCF: {pcf}
+- Dividend Yield: {f'{div_yield*100:.2f}%' if div_yield else '0%'}
+- Debt/Equity: {debt_to_eq}
+- Țintă analiști ({analyst_count} analiști): Medie {target_mean} {currency} (Minim {target_low} / Maxim {target_high})
+- Backtest istoric: {backtest_summary}
+
+Vreau răspunsul structurat strict astfel:
+1. **Concluzie clară:** Este de cumpărat acum, de așteptat sau de evitat? (1-2 propoziții directe).
+2. **De ce:** 3-4 puncte scurte bazate STRICT pe cifrele de mai sus.
+3. **Preț bun de intrare:** La ce nivel de preț ar exista o marjă reală de siguranță și în ce context/perioadă ar putea apărea.
+4. **3 Scenarii pe 12 luni (pentru 1.000 {currency} investiți):** Pesimist, Mediu și Optimist (cu estimări procentuale și valoare finală).
+5. **Riscuri și avertisment:** Ce poate strica teza de investiție (menționează dacă eșantionul istoric e prea mic).
+
+Menționează la final că nu este consultanță financiară.
+"""
+        with st.spinner("AI-ul analizează datele..."):
+            try:
+                client = genai.Client(api_key=api_key)
+                response = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=prompt
+                )
+                st.markdown(response.text)
+            except Exception as e:
+                st.error(f"Eroare la conectarea cu Gemini API: {e}")
