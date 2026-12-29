@@ -40,6 +40,13 @@ st.markdown("""
   margin-right: 6px;
   animation: live-dot 1.5s infinite;
 }
+.closed-dot {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background-color: #ff5252;
+  margin-right: 6px;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -76,7 +83,6 @@ with st.sidebar:
         help="Poți scrie simbolul (ex: O, BTG, OMV.AT) sau numele companiei (ex: Oracle, Apple)."
     ).strip().upper()
 
-    # Conversie automată din format XTB în format Yahoo Finance
     xtb_map = {
         ".US": "",
         ".AT": ".VI",
@@ -108,7 +114,6 @@ with st.spinner(f"Se încarcă datele live pentru {ticker_input}..."):
         st.stop()
 
 if hist.empty:
-    # Căutare automată după numele companiei (ex: "oracle" -> "ORCL")
     try:
         search_res = yf.Search(ticker_input, max_results=5)
         quotes = search_res.quotes if hasattr(search_res, "quotes") else []
@@ -149,7 +154,7 @@ market_cap = info.get("marketCap")
 pcf = (market_cap / fcf) if (market_cap and fcf and fcf > 0) else None
 analyst_count = info.get("numberOfAnalystOpinions")
 
-@st.fragment(run_every=15)  # actualizează la fiecare 15 secunde
+@st.fragment(run_every=15)
 def show_live_price(ticker, curr):
     try:
         t_live = yf.Ticker(ticker)
@@ -159,7 +164,6 @@ def show_live_price(ticker, curr):
         if not price_now:
             return
 
-        # 1) Animație scurtă (flash) când se mișcă prețul față de acum 15s
         key = f"last_price_{ticker}"
         last_tick = st.session_state.get(key, price_now)
         st.session_state[key] = price_now
@@ -170,7 +174,6 @@ def show_live_price(ticker, curr):
         else:
             flash_cls = ""
 
-        # 2) Suma, procentul și culoarea/săgeata raportate la închiderea zilei precedente
         base = prev_close if prev_close else price_now
         diff_abs = price_now - base
         diff_pct = (diff_abs / base * 100) if base else 0
@@ -181,20 +184,48 @@ def show_live_price(ticker, curr):
         else:
             arrow, color = "", "inherit"
 
-        # 3) Status piață + ore în ora României (Europe/Bucharest)
         ro_tz = ZoneInfo("Europe/Bucharest")
         now_ro = datetime.now(ro_tz)
-        weekday = now_ro.weekday()  # 0=Luni ... 5=Sâmbătă, 6=Duminică
+        weekday = now_ro.weekday()
 
         is_eu = ticker.endswith((".VI", ".DE", ".PA", ".AS", ".RO", ".L"))
         start_h, start_m = (10, 0) if is_eu else (16, 30)
         end_h, end_m = (18, 30) if is_eu else (23, 0)
-
         start_ro = now_ro.replace(hour=start_h, minute=start_m, second=0, microsecond=0)
         end_ro = now_ro.replace(hour=end_h, minute=end_m, second=0, microsecond=0)
+        s_str = start_ro.strftime("%H:%M")
+        e_str = end_ro.strftime("%H:%M")
 
         if weekday >= 5:
-            market_status_html = (
-                f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
-                f'background:#ff5252;margin-right:6px;"></span>'
-                f'<small><b>PIAȚĂ ÎNCHISĂ</b> (weekend • ultima închidere la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+            status_html = f'<span class="closed-dot"></span><small><b>PIAȚĂ ÎNCHISĂ</b> (weekend • ultima închidere {e_str} RO)</small><br>'
+        elif start_ro <= now_ro <= end_ro:
+            status_html = f'<span class="live-indicator"></span><small><b>PIAȚĂ DESCHISĂ</b> (se închide la {e_str} RO • update 15s)</small><br>'
+        elif now_ro < start_ro:
+            status_html = f'<span class="closed-dot"></span><small><b>PIAȚĂ ÎNCHISĂ</b> (program {s_str}–{e_str} RO)</small><br>'
+        else:
+            status_html = f'<span class="closed-dot"></span><small><b>PIAȚĂ ÎNCHISĂ</b> (s-a închis la {e_str} RO)</small><br>'
+
+        price_html = f'<div class="price-box {flash_cls}" style="color:{color};">{price_now:.2f} {curr} {arrow} <span style="font-size:1rem;">({diff_abs:+.2f} {curr} / {diff_pct:+.2f}% față de ieri)</span></div>'
+        st.markdown(status_html + price_html, unsafe_allow_html=True)
+    except Exception:
+        pass
+
+show_live_price(ticker_input, currency)
+st.subheader(f"{name} (`{ticker_input}`)")
+
+r1c1, r1c2, r1c3 = st.columns(3)
+r1c1.metric("Preț curent", f"{current_price:.2f} {currency}")
+r1c2.metric("P/E (TTM)", f"{pe_ratio:.2f}" if pe_ratio else "N/A")
+r1c3.metric("P/B", f"{pb_ratio:.2f}" if pb_ratio else "N/A")
+
+r2c1, r2c2, r2c3 = st.columns(3)
+r2c1.metric("P/FCF", f"{pcf:.2f}" if pcf else "N/A")
+r2c2.metric("Dividend Yield", f"{div_yield*100:.2f}%" if div_yield else "0%")
+r2c3.metric("Țintă Analiști", f"{target_mean:.2f} {currency}" if target_mean else "N/A")
+
+# --- GRAFIC PREȚ ---
+st.line_chart(hist["Close"])
+
+# --- BACKTEST: CAZURI SIMILARE DIN TRECUT ---
+st.divider()
+st.subheader("📊 Cazuri similare
