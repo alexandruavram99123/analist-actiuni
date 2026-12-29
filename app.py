@@ -136,23 +136,34 @@ analyst_count = info.get("numberOfAnalystOpinions")
 def show_live_price(ticker, curr):
     try:
         t_live = yf.Ticker(ticker)
-        price_now = t_live.fast_info.get("lastPrice")
+        fi = t_live.fast_info
+        price_now = fi.get("lastPrice")
+        prev_close = fi.get("previousClose") or fi.get("regularMarketPreviousClose")
         if not price_now:
             return
+
+        # 1) Animație scurtă (flash) când se mișcă prețul față de acum 15s
         key = f"last_price_{ticker}"
-        prev = st.session_state.get(key, price_now)
+        last_tick = st.session_state.get(key, price_now)
         st.session_state[key] = price_now
-
-        if price_now > prev:
-            cls, arrow = "flash-up", "▲"
-        elif price_now < prev:
-            cls, arrow = "flash-down", "▼"
+        if price_now > last_tick:
+            flash_cls = "flash-up"
+        elif price_now < last_tick:
+            flash_cls = "flash-down"
         else:
-            cls, arrow = "", ""
+            flash_cls = ""
 
-        diff_pct = ((price_now - prev) / prev * 100) if prev else 0
+        # 2) Procent și culoare/săgeată raportate la închiderea zilei precedente
+        base = prev_close if prev_close else price_now
+        diff_pct = ((price_now - base) / base * 100) if base else 0
+        if diff_pct > 0:
+            arrow, color = "▲", "#00c853"
+        elif diff_pct < 0:
+            arrow, color = "▼", "#ff5252"
+        else:
+            arrow, color = "", "inherit"
 
-        # Verificare status piață + ore în ora României (Europe/Bucharest)
+        # 3) Status piață + ore în ora României (Europe/Bucharest)
         ro_tz = ZoneInfo("Europe/Bucharest")
         market_status_html = ""
         try:
@@ -193,8 +204,9 @@ def show_live_price(ticker, curr):
 
         st.markdown(
             f'{market_status_html}'
-            f'<div class="price-box {cls}">{price_now:.2f} {curr} {arrow} '
-            f'<span style="font-size:1rem;">({diff_pct:+.2f}%)</span></div>',
+            f'<div class="price-box {flash_cls}" style="color:{color};">'
+            f'{price_now:.2f} {curr} {arrow} '
+            f'<span style="font-size:1rem;">({diff_pct:+.2f}% față de ieri)</span></div>',
             unsafe_allow_html=True
         )
     except Exception:
