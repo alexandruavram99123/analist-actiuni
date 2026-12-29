@@ -6,6 +6,40 @@ from google import genai
 
 # --- CONFIGURARE PAGINA ---
 st.set_page_config(page_title="Analist AI Acțiuni", page_icon="📈", layout="wide")
+st.markdown("""
+<style>
+@keyframes pulse-green {
+  0% { background-color: rgba(0, 200, 83, 0.35); transform: scale(1.03); }
+  100% { background-color: transparent; transform: scale(1); }
+}
+@keyframes pulse-red {
+  0% { background-color: rgba(255, 82, 82, 0.35); transform: scale(1.03); }
+  100% { background-color: transparent; transform: scale(1); }
+}
+@keyframes live-dot {
+  0% { opacity: 1; }
+  50% { opacity: 0.2; }
+  100% { opacity: 1; }
+}
+.price-box {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 2rem;
+  font-weight: 700;
+}
+.flash-up { animation: pulse-green 1.2s ease-out; color: #00c853; }
+.flash-down { animation: pulse-red 1.2s ease-out; color: #ff5252; }
+.live-indicator {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background-color: #00c853;
+  margin-right: 6px;
+  animation: live-dot 1.5s infinite;
+}
+</style>
+""", unsafe_allow_html=True)
 
 # --- SISTEM SIMPLU DE PAROLĂ ---
 def check_password():
