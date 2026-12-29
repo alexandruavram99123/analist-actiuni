@@ -125,7 +125,35 @@ fcf = info.get("freeCashflow")
 market_cap = info.get("marketCap")
 pcf = (market_cap / fcf) if (market_cap and fcf and fcf > 0) else None
 analyst_count = info.get("numberOfAnalystOpinions")
+@st.fragment(run_every=15)  # actualizează la fiecare 15 secunde
+def show_live_price(ticker, curr):
+    try:
+        t_live = yf.Ticker(ticker)
+        price_now = t_live.fast_info.get("lastPrice")
+        if not price_now:
+            return
+        key = f"last_price_{ticker}"
+        prev = st.session_state.get(key, price_now)
+        st.session_state[key] = price_now
 
+        if price_now > prev:
+            cls, arrow = "flash-up", "▲"
+        elif price_now < prev:
+            cls, arrow = "flash-down", "▼"
+        else:
+            cls, arrow = "", ""
+
+        diff_pct = ((price_now - prev) / prev * 100) if prev else 0
+        st.markdown(
+            f'<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
+            f'<div class="price-box {cls}">{price_now:.2f} {curr} {arrow} '
+            f'<span style="font-size:1rem;">({diff_pct:+.2f}%)</span></div>',
+            unsafe_allow_html=True
+        )
+    except Exception:
+        pass
+
+show_live_price(ticker_input, currency)
 st.subheader(f"{name} (`{ticker_input}`)")
 
 m1, m2, m3, m4, m5, m6 = st.columns(6)
