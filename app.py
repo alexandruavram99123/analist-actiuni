@@ -3,7 +3,8 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from google import genai
-
+from datetime import datetime
+from zoneinfo import ZoneInfo
 # --- CONFIGURARE PAGINA ---
 st.set_page_config(page_title="Analist AI Acțiuni", page_icon="📈", layout="wide")
 st.markdown("""
@@ -150,8 +151,48 @@ def show_live_price(ticker, curr):
             cls, arrow = "", ""
 
         diff_pct = ((price_now - prev) / prev * 100) if prev else 0
+
+        # Verificare status piață + ore în ora României (Europe/Bucharest)
+        ro_tz = ZoneInfo("Europe/Bucharest")
+        market_status_html = ""
+        try:
+            meta = t_live.history_metadata or {}
+            tz_name = meta.get("exchangeTimezoneName", "America/New_York")
+            ex_tz = ZoneInfo(tz_name)
+            reg_period = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
+            start_ts = reg_period.get("start")
+            end_ts = reg_period.get("end")
+
+            now_ro = datetime.now(ro_tz)
+            if start_ts and end_ts:
+                start_ro = datetime.fromtimestamp(start_ts, tz=ex_tz).astimezone(ro_tz)
+                end_ro = datetime.fromtimestamp(end_ts, tz=ex_tz).astimezone(ro_tz)
+
+                if start_ro <= now_ro <= end_ro:
+                    market_status_html = (
+                        f'<span class="live-indicator"></span>'
+                        f'<small><b>PIAȚĂ DESCHISĂ</b> (se închide la {end_ro.strftime("%H:%M")} ora RO • update la 15s)</small><br>'
+                    )
+                elif now_ro < start_ro:
+                    market_status_html = (
+                        f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+                        f'background:#ff5252;margin-right:6px;"></span>'
+                        f'<small><b>PIAȚĂ ÎNCHISĂ</b> (se deschide la {start_ro.strftime("%H:%M")} și se închide la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+                    )
+                else:
+                    market_status_html = (
+                        f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+                        f'background:#ff5252;margin-right:6px;"></span>'
+                        f'<small><b>PIAȚĂ ÎNCHISĂ</b> (s-a închis la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+                    )
+        except Exception:
+            market_status_html = '<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
+
+        if not market_status_html:
+            market_status_html = '<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
+
         st.markdown(
-            f'<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
+            f'{market_status_html}'
             f'<div class="price-box {cls}">{price_now:.2f} {curr} {arrow} '
             f'<span style="font-size:1rem;">({diff_pct:+.2f}%)</span></div>',
             unsafe_allow_html=True
