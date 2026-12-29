@@ -134,9 +134,12 @@ current_price = info.get("currentPrice") or hist["Close"].iloc[-1]
 pe_ratio = info.get("trailingPE")
 forward_pe = info.get("forwardPE")
 pb_ratio = info.get("priceToBook")
-div_yield = info.get("dividendYield")
-if div_yield and div_yield > 0.5:
-    div_yield = div_yield / 100
+div_rate = info.get("dividendRate")
+if div_rate and current_price:
+    div_yield = div_rate / current_price
+else:
+    raw_yield = info.get("trailingAnnualDividendYield")
+    div_yield = raw_yield if raw_yield else 0
 target_mean = info.get("targetMeanPrice")
 target_low = info.get("targetLowPrice")
 target_high = info.get("targetHighPrice")
