@@ -76,7 +76,7 @@ st.title("📈 Analistul Meu AI pentru Acțiuni")
 st.caption("Date live (Yahoo Finance) + Backtest istoric + Evaluare AI (Gemini)")
 
 with st.sidebar:
-  @st.fragment(run_every=15)
+@st.fragment(run_every=15)
 def show_metals_bar():
     c_au, c_ag = st.columns(2)
     for col, label, sym in [(c_au, "🥇 Aur (1 oz)", "GC=F"), (c_ag, "🥈 Argint (1 oz)", "SI=F")]:
