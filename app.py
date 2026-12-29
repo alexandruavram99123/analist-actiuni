@@ -197,4 +197,4 @@ def show_live_price(ticker, curr):
             market_status_html = (
                 f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
                 f'background:#ff5252;margin-right:6px;"></span>'
-                f'<small><b>PIAȚĂ ÎNCHISĂ</b>
+                f'<small><b>PIAȚĂ ÎNCHISĂ</b> (weekend • ultima închidere la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
