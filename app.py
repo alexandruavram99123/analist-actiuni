@@ -85,19 +85,19 @@ for xtb_ext, yf_ext in xtb_map.items():
     if ticker_input.endswith(xtb_ext):
         ticker_input = ticker_input[:-len(xtb_ext)] + yf_ext
         break
-    st.markdown("**Exemple rapide:**")
-    col_q1, col_q2 = st.columns(2)
-    if col_q1.button("B2Gold (BTG)"):
-        ticker_input = "BTG"
-    if col_q2.button("OMV AG"):
-        ticker_input = "OMV.VI"
-    if col_q1.button("New Found Gold"):
-        ticker_input = "NFGC"
-    if col_q2.button("Realty Income"):
-        ticker_input = "O"
+  st.markdown("**Exemple rapide:**")
+  col_q1, col_q2 = st.columns(2)
+  if col_q1.button("B2Gold (BTG)"):
+      ticker_input = "BTG"
+  if col_q2.button("OMV AG"):
+      ticker_input = "OMV.VI"
+  if col_q1.button("New Found Gold"):
+      ticker_input = "NFGC"
+  if col_q2.button("Realty Income"):
+      ticker_input = "O"
 
-    lookback = st.selectbox("Perioadă istorică (backtest)", ["5y", "10y", "max"], index=1)
-    tolerance = st.slider("Toleranță potrivire istorică (%)", 5, 25, 10)
+  lookback = st.selectbox("Perioadă istorică (backtest)", ["5y", "10y", "max"], index=1)
+  tolerance = st.slider("Toleranță potrivire istorică (%)", 5, 25, 10)
 
 # --- PRELUARE DATE LIVE ---
 @st.cache_data(ttl=3600)
