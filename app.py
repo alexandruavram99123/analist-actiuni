@@ -213,16 +213,12 @@ def show_live_price(ticker, curr):
 show_live_price(ticker_input, currency)
 st.subheader(f"{name} (`{ticker_input}`)")
 
-r1c1, r1c2, r1c3 = st.columns(3)
-r1c1.metric("Preț curent", f"{current_price:.2f} {currency}")
-r1c2.metric("P/E (TTM)", f"{pe_ratio:.2f}" if pe_ratio else "N/A")
-r1c3.metric("P/B", f"{pb_ratio:.2f}" if pb_ratio else "N/A")
-
-r2c1, r2c2, r2c3 = st.columns(3)
-r2c1.metric("P/FCF", f"{pcf:.2f}" if pcf else "N/A")
-r2c2.metric("Dividend Yield", f"{div_yield*100:.2f}%" if div_yield else "0%")
-r2c3.metric("Țintă Analiști", f"{target_mean:.2f} {currency}" if target_mean else "N/A")
-
+m1, m2, m3, m4, m5 = st.columns(5)
+m1.metric("P/E (TTM)", f"{pe_ratio:.2f}" if pe_ratio else "N/A")
+m2.metric("P/B", f"{pb_ratio:.2f}" if pb_ratio else "N/A")
+m3.metric("P/FCF", f"{pcf:.2f}" if pcf else "N/A")
+m4.metric("Dividend Yield", f"{div_yield*100:.2f}%" if div_yield else "0%")
+m5.metric("Țintă Analiști", f"{target_mean:.2f} {currency}" if target_mean else "N/A")
 # --- GRAFIC PREȚ ---
 st.line_chart(hist["Close"])
 
