@@ -228,4 +228,4 @@ st.line_chart(hist["Close"])
 
 # --- BACKTEST: CAZURI SIMILARE DIN TRECUT ---
 st.divider()
-st.subheader("📊 Cazuri similare
+st.subheader("📊 Cazuri similare st.subheader("📊 Cazuri similare din trecut (Backtest)")
