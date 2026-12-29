@@ -181,56 +181,42 @@ def show_live_price(ticker, curr):
         else:
             arrow, color = "", "inherit"
 
-        # 3) Status piață + ore în ora României (Europe/Bucharest)
+      # 3) Status piață + ore în ora României (Europe/Bucharest)
         ro_tz = ZoneInfo("Europe/Bucharest")
-        market_status_html = ""
-        try:
-            meta = t_live.history_metadata or {}
-            tz_name = meta.get("exchangeTimezoneName", "America/New_York")
-            ex_tz = ZoneInfo(tz_name)
-            reg_period = (meta.get("currentTradingPeriod") or {}).get("regular") or {}
-            start_ts = reg_period.get("start")
-            end_ts = reg_period.get("end")
+        now_ro = datetime.now(ro_tz)
+        weekday = now_ro.weekday()  # 0=Luni ... 5=Sâmbătă, 6=Duminică
 
-            now_ro = datetime.now(ro_tz)
-            if start_ts and end_ts:
-                start_ro = datetime.fromtimestamp(start_ts, tz=ex_tz).astimezone(ro_tz)
-                end_ro = datetime.fromtimestamp(end_ts, tz=ex_tz).astimezone(ro_tz)
+        # Orar standard fallback (SUA: 16:30–23:00 RO | Europa: 10:00–18:30 RO)
+        is_eu = ticker.endswith((".VI", ".DE", ".PA", ".AS", ".RO", ".L"))
+        start_h, start_m = (10, 0) if is_eu else (16, 30)
+        end_h, end_m = (18, 30) if is_eu else (23, 0)
 
-                if start_ro <= now_ro <= end_ro:
-                    market_status_html = (
-                        f'<span class="live-indicator"></span>'
-                        f'<small><b>PIAȚĂ DESCHISĂ</b> (se închide la {end_ro.strftime("%H:%M")} ora RO • update la 15s)</small><br>'
-                    )
-                elif now_ro < start_ro:
-                    market_status_html = (
-                        f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
-                        f'background:#ff5252;margin-right:6px;"></span>'
-                        f'<small><b>PIAȚĂ ÎNCHISĂ</b> (se deschide la {start_ro.strftime("%H:%M")} și se închide la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
-                    )
-                else:
-                    market_status_html = (
-                        f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
-                        f'background:#ff5252;margin-right:6px;"></span>'
-                        f'<small><b>PIAȚĂ ÎNCHISĂ</b> (s-a închis la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
-                    )
-        except Exception:
-            market_status_html = '<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
+        start_ro = now_ro.replace(hour=start_h, minute=start_m, second=0, microsecond=0)
+        end_ro = now_ro.replace(hour=end_h, minute=end_m, second=0, microsecond=0)
 
-        if not market_status_html:
-            market_status_html = '<span class="live-indicator"></span><small>LIVE (update la 15s)</small><br>'
-
-        st.markdown(
-            f'{market_status_html}'
-            f'<div class="price-box {flash_cls}" style="color:{color};">'
-            f'{price_now:.2f} {curr} {arrow} '
-            f'<span style="font-size:1rem;">({diff_abs:+.2f} {curr} / {diff_pct:+.2f}% față de ieri)</span></div>',
-            unsafe_allow_html=True
-        )
-    except Exception:
-        pass
-
-show_live_price(ticker_input, currency)
+        if weekday >= 5:
+            market_status_html = (
+                f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+                f'background:#ff5252;margin-right:6px;"></span>'
+                f'<small><b>PIAȚĂ ÎNCHISĂ</b> (weekend • ultima închidere la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+            )
+        elif start_ro <= now_ro <= end_ro:
+            market_status_html = (
+                f'<span class="live-indicator"></span>'
+                f'<small><b>PIAȚĂ DESCHISĂ</b> (se închide la {end_ro.strftime("%H:%M")} ora RO • update la 15s)</small><br>'
+            )
+        elif now_ro < start_ro:
+            market_status_html = (
+                f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+                f'background:#ff5252;margin-right:6px;"></span>'
+                f'<small><b>PIAȚĂ ÎNCHISĂ</b> (se deschide la {start_ro.strftime("%H:%M")} și se închide la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+            )
+        else:
+            market_status_html = (
+                f'<span style="display:inline-block;width:10px;height:10px;border-radius:50%;'
+                f'background:#ff5252;margin-right:6px;"></span>'
+                f'<small><b>PIAȚĂ ÎNCHISĂ</b> (s-a închis la {end_ro.strftime("%H:%M")} ora RO)</small><br>'
+            )
 st.subheader(f"{name} (`{ticker_input}`)")
 
 m1, m2, m3, m4, m5, m6 = st.columns(6)
