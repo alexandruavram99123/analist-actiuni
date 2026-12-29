@@ -73,7 +73,18 @@ with st.sidebar:
         value="OMV.VI",
         help="Exemple: BTG (B2Gold), NFGC (New Found Gold), OMV.VI (OMV AG), O (Realty Income), ADC (Agree Realty)"
     ).strip().upper()
-
+# Conversie automată din format XTB în format Yahoo Finance
+xtb_map = {
+    ".US": "",
+    ".AT": ".VI",
+    ".UK": ".L",
+    ".FR": ".PA",
+    ".NL": ".AS",
+}
+for xtb_ext, yf_ext in xtb_map.items():
+    if ticker_input.endswith(xtb_ext):
+        ticker_input = ticker_input[:-len(xtb_ext)] + yf_ext
+        break
     st.markdown("**Exemple rapide:**")
     col_q1, col_q2 = st.columns(2)
     if col_q1.button("B2Gold (BTG)"):
