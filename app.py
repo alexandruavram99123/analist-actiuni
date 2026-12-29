@@ -75,7 +75,6 @@ if not check_password():
 st.title("📈 Analistul Meu AI pentru Acțiuni")
 st.caption("Date live (Yahoo Finance) + Backtest istoric + Evaluare AI (Gemini)")
 
-with st.sidebar:
 @st.fragment(run_every=15)
 def show_metals_bar():
     c_au, c_ag = st.columns(2)
@@ -92,8 +91,9 @@ def show_metals_bar():
             pass
 
 show_metals_bar()
+
+with st.sidebar:
     st.header("Setări Analiză")
-    ticker_input = st.text_input(
         "Ticker companie",
         value="OMV.VI",
         help="Poți scrie simbolul (ex: O, BTG, OMV.AT) sau numele companiei (ex: Oracle, Apple)."
