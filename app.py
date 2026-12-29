@@ -73,31 +73,33 @@ with st.sidebar:
         value="OMV.VI",
         help="Exemple: BTG (B2Gold), NFGC (New Found Gold), OMV.VI (OMV AG), O (Realty Income), ADC (Agree Realty)"
     ).strip().upper()
-# Conversie automată din format XTB în format Yahoo Finance
-xtb_map = {
-    ".US": "",
-    ".AT": ".VI",
-    ".UK": ".L",
-    ".FR": ".PA",
-    ".NL": ".AS",
-}
-for xtb_ext, yf_ext in xtb_map.items():
-    if ticker_input.endswith(xtb_ext):
-        ticker_input = ticker_input[:-len(xtb_ext)] + yf_ext
-        break
- st.markdown("**Exemple rapide:**")
-col_q1, col_q2 = st.columns(2)
-if col_q1.button("B2Gold (BTG)"):
-    ticker_input = "BTG"
-if col_q2.button("OMV AG"):
-    ticker_input = "OMV.VI"
-if col_q1.button("New Found Gold"):
-    ticker_input = "NFGC"
-if col_q2.button("Realty Income"):
-    ticker_input = "O"
 
-lookback = st.selectbox("Perioadă istorică (backtest)", ["5y", "10y", "max"], index=1)
-tolerance = st.slider("Toleranță potrivire istorică (%)", 5, 25, 10)
+    # Conversie automată din format XTB în format Yahoo Finance
+    xtb_map = {
+        ".US": "",
+        ".AT": ".VI",
+        ".UK": ".L",
+        ".FR": ".PA",
+        ".NL": ".AS",
+    }
+    for xtb_ext, yf_ext in xtb_map.items():
+        if ticker_input.endswith(xtb_ext):
+            ticker_input = ticker_input[:-len(xtb_ext)] + yf_ext
+            break
+
+    st.markdown("**Exemple rapide:**")
+    col_q1, col_q2 = st.columns(2)
+    if col_q1.button("B2Gold (BTG)"):
+        ticker_input = "BTG"
+    if col_q2.button("OMV AG"):
+        ticker_input = "OMV.VI"
+    if col_q1.button("New Found Gold"):
+        ticker_input = "NFGC"
+    if col_q2.button("Realty Income"):
+        ticker_input = "O"
+
+    lookback = st.selectbox("Perioadă istorică (backtest)", ["5y", "10y", "max"], index=1)
+    tolerance = st.slider("Toleranță potrivire istorică (%)", 5, 25, 10)
 
 # --- PRELUARE DATE LIVE ---
 @st.cache_data(ttl=3600)
@@ -136,6 +138,7 @@ fcf = info.get("freeCashflow")
 market_cap = info.get("marketCap")
 pcf = (market_cap / fcf) if (market_cap and fcf and fcf > 0) else None
 analyst_count = info.get("numberOfAnalystOpinions")
+
 @st.fragment(run_every=15)  # actualizează la fiecare 15 secunde
 def show_live_price(ticker, curr):
     try:
@@ -191,7 +194,7 @@ hist["Ret_12M"] = (hist["Close"].shift(-252) / hist["Close"] - 1) * 100
 
 current_dist = hist["Dist_SMA200"].dropna().iloc[-1] if not hist["Dist_SMA200"].dropna().empty else 0
 
-# Selectăm zile din trecut cu distanță similară față de SMA200 (spațiate la min. 20 zile între ele)
+# Selectăm zile din trecut cu distanță similară față de SMA200 (spațiate la min. 30 zile între ele)
 valid = hist.dropna(subset=["Dist_SMA200", "Ret_12M"])
 matches_raw = valid[(valid["Dist_SMA200"] >= current_dist - tolerance) & (valid["Dist_SMA200"] <= current_dist + tolerance)]
 
@@ -271,9 +274,10 @@ Menționează la final că nu este consultanță financiară.
             try:
                 client = genai.Client(api_key=api_key)
                 response = client.models.generate_content(
-                   model="gemini-3.5-flash-lite",
+                    model="gemini-3.5-flash-lite",
                     contents=prompt
                 )
                 st.markdown(response.text)
             except Exception as e:
                 st.error(f"Eroare la conectarea cu Gemini API: {e}")
+            
