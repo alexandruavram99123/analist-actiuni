@@ -110,7 +110,21 @@ with st.spinner(f"Se încarcă datele live pentru {ticker_input}..."):
         st.stop()
 
 if hist.empty:
-    st.warning(f"Nu s-au găsit date pentru ticker-ul `{ticker_input}`. Verifică simbolul pe Yahoo Finance.")
+    # Căutare automată după numele companiei (ex: "oracle" -> "ORCL")
+    try:
+        search_res = yf.Search(ticker_input, max_results=5)
+        quotes = search_res.quotes if hasattr(search_res, "quotes") else []
+        if quotes:
+            found_ticker = quotes[0].get("symbol")
+            found_name = quotes[0].get("shortname") or quotes[0].get("longname") or found_ticker
+            st.info(f"Am căutat după numele **{ticker_input}** → am găsit **{found_name}** (`{found_ticker}`).")
+            ticker_input = found_ticker
+            info, hist = load_stock_data(ticker_input, lookback)
+    except Exception:
+        pass
+
+if hist.empty:
+    st.warning(f"Nu s-au găsit date pentru `{ticker_input}`. Verifică numele sau simbolul pe Yahoo Finance.")
     st.stop()
 
 # --- EXTRAGERE INDICATORI ---
