@@ -91,9 +91,9 @@ def show_metals_bar():
             pass
 
 show_metals_bar()
-
 with st.sidebar:
     st.header("Setări Analiză")
+    ticker_input = st.text_input(
         "Ticker companie",
         value="OMV.VI",
         help="Poți scrie simbolul (ex: O, BTG, OMV.AT) sau numele companiei (ex: Oracle, Apple)."
