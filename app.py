@@ -81,6 +81,8 @@ pe_ratio = info.get("trailingPE")
 forward_pe = info.get("forwardPE")
 pb_ratio = info.get("priceToBook")
 div_yield = info.get("dividendYield")
+if div_yield and div_yield > 0.5:
+    div_yield = div_yield / 100
 target_mean = info.get("targetMeanPrice")
 target_low = info.get("targetLowPrice")
 target_high = info.get("targetHighPrice")
